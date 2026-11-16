@@ -16,6 +16,7 @@
 
 ### Neu
 
+- Gruppe „Read.System“ (NG) hatte keinen Titel und erschien roh; jetzt „Systemdaten lesen“ / „Read system data“.
 - Ganze Gruppenzeile schaltet die Gruppe (vorher nur ein Tipp auf den Namen). Zahnrad zur Pro-Begleit-App nur, wenn sie installiert ist (vorher Weg zur Webseite).
 - Hooks: Gerätename (`Settings.Global device_name`, `BluetoothAdapter.getName`), App-Set-ID von Google, gekoppelte Bluetooth-Geräte, Bluetooth-LE-Suche
   (Beacon-Ortung in Läden), Liste der Tastaturen, `Build.SOC_MANUFACTURER/SOC_MODEL/SKU/ODM_SKU`, Adjust-Tracking (SDK 4 und 5).

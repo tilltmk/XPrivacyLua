@@ -47,6 +47,7 @@
     <string name="group_read_account">Accountnamen lesen</string>
     <string name="group_read_clipboard">Zwischenablage lesen</string>
     <string name="group_read_identifiers">Identifizierer lesen</string>
+    <string name="group_read_system">Systemdaten lesen</string>
     <string name="group_read_network">Netzwerkdaten lesen</string>
     <string name="group_read_notifications">Benachrichtungen lesen</string>
     <string name="group_read_sync">Synchronisationsdaten lesen</string>
