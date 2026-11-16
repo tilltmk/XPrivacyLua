@@ -2975,7 +2975,7 @@
     "returnType": "android.app.usage.UsageEvents",
     "minSdk": 21,
     "enabled": true,
-    "luaScript": "@generic_null_value"
+    "luaScript": "@generic_empty_time_range"
   },
   {
     "collection": "Privacy",
@@ -3047,7 +3047,7 @@
     "returnType": "android.app.usage.NetworkStats",
     "minSdk": 23,
     "enabled": true,
-    "luaScript": "@generic_null_value"
+    "luaScript": "@generic_empty_time_range"
   },
   {
     "collection": "Privacy",
@@ -3066,7 +3066,7 @@
     "returnType": "android.app.usage.NetworkStats",
     "minSdk": 23,
     "enabled": true,
-    "luaScript": "@generic_null_value"
+    "luaScript": "@generic_empty_time_range"
   },
   // AGGRESSIVE NEW HOOKS - Thermal Fingerprinting (Android 9+)
   // https://developer.android.com/reference/android/os/HardwarePropertiesManager
@@ -3181,5 +3181,207 @@
     "minSdk": 19,
     "enabled": true,
     "luaScript": "@generic_zero_value"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Read.Identifiers",
+    "name": "Settings.Global.getString/device_name",
+    "author": "tilltmk",
+    "description": "Gerätenamen verbergen (enthält oft den Namen des Besitzers)",
+    "className": "android.provider.Settings$Global",
+    "methodName": "getString",
+    "parameterTypes": [
+      "android.content.ContentResolver",
+      "java.lang.String"
+    ],
+    "returnType": "java.lang.String",
+    "minSdk": 25,
+    "luaScript": "@settingssecure_getstring"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Read.Identifiers",
+    "name": "BluetoothAdapter.getName",
+    "author": "tilltmk",
+    "description": "Bluetooth-Namen des Geräts verbergen",
+    "className": "android.bluetooth.BluetoothAdapter",
+    "methodName": "getName",
+    "parameterTypes": [],
+    "returnType": "java.lang.String",
+    "minSdk": 5,
+    "luaScript": "@generic_unknown_value"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Read.Identifiers",
+    "name": "AppSetIdInfo.getId",
+    "author": "tilltmk",
+    "description": "App-Set-ID von Google (Ersatz der Werbe-ID für Analysen) durch Nullen ersetzen",
+    "className": "com.google.android.gms.appset.AppSetIdInfo",
+    "methodName": "getId",
+    "parameterTypes": [],
+    "returnType": "java.lang.String",
+    "minSdk": 1,
+    "optional": true,
+    "luaScript": "@advertisingidclient$info_getid"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Read.Network",
+    "name": "BluetoothAdapter.getBondedDevices",
+    "author": "tilltmk",
+    "description": "Gekoppelte Bluetooth-Geräte verbergen",
+    "className": "android.bluetooth.BluetoothAdapter",
+    "methodName": "getBondedDevices",
+    "parameterTypes": [],
+    "returnType": "java.util.Set",
+    "minSdk": 5,
+    "luaScript": "@generic_empty_set"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Read.Network",
+    "name": "BluetoothLeScanner.startScan",
+    "author": "tilltmk",
+    "description": "Bluetooth-LE-Suche blockieren (Beacon-Ortung im Laden)",
+    "className": "android.bluetooth.le.BluetoothLeScanner",
+    "methodName": "startScan",
+    "parameterTypes": [
+      "android.bluetooth.le.ScanCallback"
+    ],
+    "returnType": "void",
+    "minSdk": 21,
+    "luaScript": "@generic_block_method"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Read.Network",
+    "name": "BluetoothLeScanner.startScan/filters",
+    "author": "tilltmk",
+    "description": "Bluetooth-LE-Suche mit Filtern blockieren (Beacon-Ortung im Laden)",
+    "className": "android.bluetooth.le.BluetoothLeScanner",
+    "methodName": "startScan",
+    "parameterTypes": [
+      "java.util.List",
+      "android.bluetooth.le.ScanSettings",
+      "android.bluetooth.le.ScanCallback"
+    ],
+    "returnType": "void",
+    "minSdk": 21,
+    "luaScript": "@generic_block_method"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Get.Applications",
+    "name": "InputMethodManager.getInputMethodList",
+    "author": "tilltmk",
+    "description": "Installierte Tastaturen verbergen (verrät installierte Apps)",
+    "className": "android.view.inputmethod.InputMethodManager",
+    "methodName": "getInputMethodList",
+    "parameterTypes": [],
+    "returnType": "java.util.List",
+    "minSdk": 3,
+    "luaScript": "@generic_empty_list"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Get.Applications",
+    "name": "InputMethodManager.getEnabledInputMethodList",
+    "author": "tilltmk",
+    "description": "Aktive Tastaturen verbergen (verrät installierte Apps)",
+    "className": "android.view.inputmethod.InputMethodManager",
+    "methodName": "getEnabledInputMethodList",
+    "parameterTypes": [],
+    "returnType": "java.util.List",
+    "minSdk": 3,
+    "luaScript": "@generic_empty_list"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Use.Tracking",
+    "name": "Build.SOC_MANUFACTURER",
+    "author": "tilltmk",
+    "description": "Hardware-Merkmal für Fingerprinting verbergen",
+    "className": "android.os.Build",
+    "methodName": "#SOC_MANUFACTURER",
+    "parameterTypes": [],
+    "returnType": "java.lang.String",
+    "minSdk": 31,
+    "usage": false,
+    "luaScript": "@generic_unknown_value"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Use.Tracking",
+    "name": "Build.SOC_MODEL",
+    "author": "tilltmk",
+    "description": "Hardware-Merkmal für Fingerprinting verbergen",
+    "className": "android.os.Build",
+    "methodName": "#SOC_MODEL",
+    "parameterTypes": [],
+    "returnType": "java.lang.String",
+    "minSdk": 31,
+    "usage": false,
+    "luaScript": "@generic_unknown_value"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Use.Tracking",
+    "name": "Build.SKU",
+    "author": "tilltmk",
+    "description": "Hardware-Merkmal für Fingerprinting verbergen",
+    "className": "android.os.Build",
+    "methodName": "#SKU",
+    "parameterTypes": [],
+    "returnType": "java.lang.String",
+    "minSdk": 31,
+    "usage": false,
+    "luaScript": "@generic_unknown_value"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Use.Tracking",
+    "name": "Build.ODM_SKU",
+    "author": "tilltmk",
+    "description": "Hardware-Merkmal für Fingerprinting verbergen",
+    "className": "android.os.Build",
+    "methodName": "#ODM_SKU",
+    "parameterTypes": [],
+    "returnType": "java.lang.String",
+    "minSdk": 31,
+    "usage": false,
+    "luaScript": "@generic_unknown_value"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Use.Analytics",
+    "name": "Adjust.onCreate",
+    "author": "tilltmk",
+    "description": "Start des Adjust-Trackings blockieren (SDK 4)",
+    "className": "com.adjust.sdk.Adjust",
+    "methodName": "onCreate",
+    "parameterTypes": [
+      "com.adjust.sdk.AdjustConfig"
+    ],
+    "returnType": "void",
+    "minSdk": 1,
+    "optional": true,
+    "luaScript": "@generic_block_method"
+  },
+  {
+    "collection": "Privacy",
+    "group": "Use.Analytics",
+    "name": "Adjust.initSdk",
+    "author": "tilltmk",
+    "description": "Start des Adjust-Trackings blockieren (SDK 5)",
+    "className": "com.adjust.sdk.Adjust",
+    "methodName": "initSdk",
+    "parameterTypes": [
+      "com.adjust.sdk.AdjustConfig"
+    ],
+    "returnType": "void",
+    "minSdk": 1,
+    "optional": true,
+    "luaScript": "@generic_block_method"
   }
 ]

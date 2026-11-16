@@ -71,12 +71,15 @@ public class AdapterGroup extends RecyclerView.Adapter<AdapterGroup.ViewHolder> 
         }
 
         private void wire() {
+            // die ganze Zeile ist klickbar (Ripple), sie schaltet die Gruppe wie ein Tipp auf den Namen
+            itemView.setOnClickListener(this);
             ivException.setOnClickListener(this);
             tvGroup.setOnClickListener(this);
             cbAssigned.setOnCheckedChangeListener(this);
         }
 
         private void unwire() {
+            itemView.setOnClickListener(null);
             ivException.setOnClickListener(null);
             tvGroup.setOnClickListener(null);
             cbAssigned.setOnCheckedChangeListener(null);
@@ -110,7 +113,7 @@ public class AdapterGroup extends RecyclerView.Adapter<AdapterGroup.ViewHolder> 
                         .setView(alert)
                         .create()
                         .show();
-            } else if (viewId == R.id.tvGroup) {
+            } else if (viewId == R.id.tvGroup || view == itemView) {
                 cbAssigned.setChecked(!cbAssigned.isChecked());
             }
         }

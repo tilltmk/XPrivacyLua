@@ -40,8 +40,9 @@ function after(hook, param)
         end
         param:setResult(fake)
         return true, result, fake
-    elseif name == 'bluetooth_name' and key == 'bluetooth_name' then
-        local fake
+    elseif (name == 'bluetooth_name' or name == 'device_name') and key == name then
+        -- kein nil: Apps zeigen den Namen an und prüfen ihn selten auf null
+        local fake = 'unknown'
         param:setResult(fake)
         return true, result, fake
     else

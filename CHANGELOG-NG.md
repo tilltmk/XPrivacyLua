@@ -1,5 +1,27 @@
 # XPrivacyLua NG Changelog
 
+## Version 1.38-NG (2026-11-16)
+
+### Behoben
+
+- **App-Eintrag klappte nicht auf:** Seit dem Material-3-Umbau (1.36-NG) ist die Wurzel jedes Eintrags eine `MaterialCardView` ohne ID. `AdapterApp.onClick`
+  prüfte auf `R.id.itemView`, das am inneren Layout sitzt; ein Tipp auf die App lief deshalb ins Leere, die Liste der Beschränkungen ging nie auf.
+  Jetzt wird die Karte selbst verglichen.
+- **Kartenhintergrund:** `setBackgroundColor` ersetzte den Kartenhintergrund samt Rundung, Nutzer-Apps wurden durchsichtig. Jetzt `setCardBackgroundColor`
+  mit `colorSurface` bzw. `colorSystem`.
+- **Leere Ergebnisse statt null:** `UsageStatsManager.queryEvents` und `NetworkStatsManager.querySummary/queryDetails` lieferten mit Beschränkung `null`.
+  Die echten Methoden geben nie `null` zurück, Apps prüfen nicht darauf und stürzen ab. Neues Skript `generic_empty_time_range` setzt den Zeitraum auf
+  Länge null; die Methode liefert ihr eigenes leeres Ergebnis.
+- **Bluetooth-Name:** `Settings.Secure.getString/bluetooth_name` gab `null` zurück, jetzt `unknown`.
+
+### Neu
+
+- Ganze Gruppenzeile schaltet die Gruppe (vorher nur ein Tipp auf den Namen). Zahnrad zur Pro-Begleit-App nur, wenn sie installiert ist (vorher Weg zur Webseite).
+- Hooks: Gerätename (`Settings.Global device_name`, `BluetoothAdapter.getName`), App-Set-ID von Google, gekoppelte Bluetooth-Geräte, Bluetooth-LE-Suche
+  (Beacon-Ortung in Läden), Liste der Tastaturen, `Build.SOC_MANUFACTURER/SOC_MODEL/SKU/ODM_SKU`, Adjust-Tracking (SDK 4 und 5).
+- **Bauprüfung:** `validateHooks` prüft die Signatur jedes Framework-Hooks gegen `android.jar` (Parameter, Rückgabe-, Feldtyp) mit den Regeln von
+  `XLua.resolveMember`. Ein falscher Typ wie bei `getCpuUsages` in 1.37 bricht jetzt den Bau ab; nicht prüfbare (versteckte) APIs werden aufgelistet.
+
 ## Version 1.37-NG (2026-10-30)
 
 ### Behoben (Android 14, LSPosed, Galaxy A54 geprüft)

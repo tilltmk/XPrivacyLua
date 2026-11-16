@@ -21,7 +21,7 @@ android {
         targetSdkVersion 34
         // Anzahl der Commits: steigt mit jedem Stand, die OTA-Aktualisierung der Geräte installiert nur höhere versionCodes
         versionCode 'git rev-list --count HEAD'.execute([], rootDir).text.trim().toInteger()
-        versionName "1.37"
+        versionName "1.38"
         archivesBaseName = "XPrivacyLua-NG-v$versionName-$versionCode"
     }
     signingConfigs {
@@ -112,13 +112,52 @@ tasks.register('validateHooks') {
         def slurper = new groovy.json.JsonSlurper()
         slurper.setType(groovy.json.JsonParserType.LAX) // erlaubt die Kommentare in hooks.json
         def seen = [] as Set
+
+        // Signaturen der Framework-Hooks gegen android.jar prüfen, mit denselben Regeln wie XLua.resolveMember/resolveField.
+        // Anlass: getCpuUsages stand mit float[] statt CpuUsageInfo[] drin und fiel erst am Gerät auf (Fehler bei jedem App-Start).
+        // Versteckte APIs fehlen in android.jar; sie werden nur gemeldet, nicht als Fehler gewertet.
+        int sdk = android.compileSdk
+        def loader = new URLClassLoader([file("${android.sdkDirectory}/platforms/android-${sdk}/android.jar").toURI().toURL()] as URL[], (ClassLoader) null)
+        def prim = [boolean: Boolean.TYPE, byte: Byte.TYPE, char: Character.TYPE, short: Short.TYPE, int: Integer.TYPE,
+                    long: Long.TYPE, float: Float.TYPE, double: Double.TYPE, void: Void.TYPE]
+        def type
+        type = { String n -> n.endsWith('[]') ? java.lang.reflect.Array.newInstance(type(n[0..-3]), 0).getClass() : (prim[n] ?: Class.forName(n, false, loader)) }
+        def unchecked = []
+
         slurper.parse(hooksFile).each { h ->
             def id = h.collection + '.' + h.name
             if (!seen.add(id))
                 throw new GradleException("hooks.json: doppelte ID ${id}")
             if (h.luaScript?.startsWith('@') && !new File(assetsDir, h.luaScript.substring(1) + '.lua').exists())
                 throw new GradleException("hooks.json: ${h.luaScript}.lua fehlt für ${id}")
+
+            if (!h.className?.startsWith('android.') || (h.minSdk ?: 1) > sdk || (h.maxSdk ?: sdk) < sdk || h.methodName?.contains(':'))
+                return
+            def member = null
+            try {
+                Class cls = Class.forName(h.className, false, loader)
+                def ret = h.returnType ? type(h.returnType) : null
+                if (h.methodName?.startsWith('#')) {
+                    for (def c = cls; c != null && member == null; c = c.superclass)
+                        member = c.declaredFields.find { it.name == h.methodName.substring(1) }
+                    if (member != null && member.type != ret)
+                        throw new GradleException("hooks.json: ${id}: Feld ist ${member.type.name}, eingetragen ${h.returnType}")
+                } else {
+                    Class[] params = h.parameterTypes.collect { type(it) }
+                    for (def c = cls; c != null && member == null; c = c.superclass)
+                        member = (h.methodName ? c.declaredMethods.findAll { it.name == h.methodName } : c.declaredConstructors.toList()).find { m ->
+                            m.parameterTypes.length == params.length && (0..<params.length).every { m.parameterTypes[it].isAssignableFrom(params[it]) }
+                        }
+                    if (member != null && h.methodName && ret != null && !member.returnType.isAssignableFrom(ret))
+                        throw new GradleException("hooks.json: ${id}: Rückgabetyp ist ${member.returnType.name}, eingetragen ${h.returnType}")
+                }
+            } catch (ClassNotFoundException | NoClassDefFoundError ignored) {
+            }
+            if (member == null)
+                unchecked << id
         }
+        if (unchecked)
+            logger.lifecycle("validateHooks: nicht in android-${sdk}.jar (versteckte API oder falsche Signatur): ${unchecked.join(', ')}")
     }
 }
 preBuild.dependsOn 'validateHooks'

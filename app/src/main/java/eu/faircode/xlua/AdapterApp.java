@@ -42,6 +42,7 @@ import android.widget.TextView;
 import com.bumptech.glide.load.DecodeFormat;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.RequestOptions;
+import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.text.Collator;
@@ -65,6 +66,7 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
     private static final String TAG = "XLua.App";
 
     private int iconSize;
+    private final boolean pro;
 
     public enum enumShow {none, user, icon, all}
 
@@ -144,7 +146,8 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         public void onClick(View view) {
             XApp app = filtered.get(getAdapterPosition());
             int viewId = view.getId();
-            if (viewId == R.id.itemView) {
+            // Die Wurzel ist seit 1.36-NG die MaterialCardView ohne ID; R.id.itemView sitzt am inneren Layout und kam hier nie an
+            if (view == itemView) {
                 if (!expanded.containsKey(app.packageName))
                     expanded.put(app.packageName, false);
                 expanded.put(app.packageName, !expanded.get(app.packageName));
@@ -247,6 +250,7 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         context.getTheme().resolveAttribute(android.R.attr.listPreferredItemHeight, typedValue, true);
         int height = TypedValue.complexToDimensionPixelSize(typedValue.data, context.getResources().getDisplayMetrics());
         iconSize = Math.round(height * context.getResources().getDisplayMetrics().density + 0.5f);
+        pro = (context.getPackageManager().getLaunchIntentForPackage(Util.PRO_PACKAGE_NAME) != null);
 
         setHasStableIds(true);
     }
@@ -566,9 +570,10 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         }
 
         // App info
-        holder.itemView.setBackgroundColor(app.system
-                ? Util.resolveColor(holder.itemView.getContext(), R.attr.colorSystem)
-                : resources.getColor(android.R.color.transparent, null));
+        // setBackgroundColor ersetzt den Kartenhintergrund samt Rundung, bei Nutzer-Apps blieb nur Transparenz
+        ((MaterialCardView) holder.itemView).setCardBackgroundColor(Util.resolveColor(holder.itemView.getContext(),
+                app.system ? R.attr.colorSystem : R.attr.colorSurface));
+        holder.ivSettings.setVisibility(pro ? View.VISIBLE : View.GONE);
         holder.tvLabel.setText(app.label);
         holder.tvUid.setText(Integer.toString(app.uid));
         holder.tvPackage.setText(app.packageName);
