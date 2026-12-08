@@ -21,7 +21,6 @@ package eu.faircode.xlua;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.net.Uri;
@@ -43,7 +42,6 @@ import com.bumptech.glide.load.DecodeFormat;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.RequestOptions;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.snackbar.Snackbar;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -66,7 +64,6 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
     private static final String TAG = "XLua.App";
 
     private int iconSize;
-    private final boolean pro;
 
     public enum enumShow {none, user, icon, all}
 
@@ -95,6 +92,7 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         final TextView tvAndroid;
         final AppCompatCheckBox cbAssigned;
         final AppCompatCheckBox cbForceStop;
+        final AppCompatCheckBox cbNotify;
         final RecyclerView rvGroup;
         final Group grpExpanded;
 
@@ -114,6 +112,7 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
             tvAndroid = itemView.findViewById(R.id.tvAndroid);
             cbAssigned = itemView.findViewById(R.id.cbAssigned);
             cbForceStop = itemView.findViewById(R.id.cbForceStop);
+            cbNotify = itemView.findViewById(R.id.cbNotify);
 
             rvGroup = itemView.findViewById(R.id.rvGroup);
             rvGroup.setHasFixedSize(true);
@@ -132,6 +131,7 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
             ivSettings.setOnClickListener(this);
             cbAssigned.setOnCheckedChangeListener(this);
             cbForceStop.setOnCheckedChangeListener(this);
+            cbNotify.setOnCheckedChangeListener(this);
         }
 
         private void unwire() {
@@ -140,6 +140,7 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
             ivSettings.setOnClickListener(null);
             cbAssigned.setOnCheckedChangeListener(null);
             cbForceStop.setOnCheckedChangeListener(null);
+            cbNotify.setOnCheckedChangeListener(null);
         }
 
         @Override
@@ -153,19 +154,9 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
                 expanded.put(app.packageName, !expanded.get(app.packageName));
                 updateExpand();
             } else if (viewId == R.id.ivSettings) {
-                PackageManager pm = view.getContext().getPackageManager();
-                Intent settings = pm.getLaunchIntentForPackage(Util.PRO_PACKAGE_NAME);
-                if (settings == null) {
-                    Intent browse = new Intent(Intent.ACTION_VIEW);
-                    browse.setData(Uri.parse("https://lua.xprivacy.eu/pro/"));
-                    if (browse.resolveActivity(pm) == null)
-                        Snackbar.make(view, view.getContext().getString(R.string.msg_no_browser), Snackbar.LENGTH_LONG).show();
-                    else
-                        view.getContext().startActivity(browse);
-                } else {
-                    settings.putExtra("packageName", app.packageName);
-                    view.getContext().startActivity(settings);
-                }
+                // NG: Zugriffsprotokoll der App statt Verweis auf die kostenpflichtige Pro-Begleit-App
+                view.getContext().startActivity(
+                        ActivityEvents.intent(view.getContext(), app.packageName, app.uid, app.label));
             }
         }
 
@@ -194,6 +185,15 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
                     public void run() {
                         XProvider.putSettingBoolean(
                                 compoundButton.getContext(), app.packageName, "forcestop", app.forceStop);
+                    }
+                });
+            } else if (compoundButtonId == R.id.cbNotify) {
+                app.notify = checked;
+                executor.submit(new Runnable() {
+                    @Override
+                    public void run() {
+                        XProvider.putSettingBoolean(
+                                compoundButton.getContext(), app.packageName, "notify", app.notify);
                     }
                 });
             }
@@ -250,7 +250,6 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         context.getTheme().resolveAttribute(android.R.attr.listPreferredItemHeight, typedValue, true);
         int height = TypedValue.complexToDimensionPixelSize(typedValue.data, context.getResources().getDisplayMetrics());
         iconSize = Math.round(height * context.getResources().getDisplayMetrics().density + 0.5f);
-        pro = (context.getPackageManager().getLaunchIntentForPackage(Util.PRO_PACKAGE_NAME) != null);
 
         setHasStableIds(true);
     }
@@ -573,7 +572,7 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
         // setBackgroundColor ersetzt den Kartenhintergrund samt Rundung, bei Nutzer-Apps blieb nur Transparenz
         ((MaterialCardView) holder.itemView).setCardBackgroundColor(Util.resolveColor(holder.itemView.getContext(),
                 app.system ? R.attr.colorSystem : R.attr.colorSurface));
-        holder.ivSettings.setVisibility(pro ? View.VISIBLE : View.GONE);
+        holder.ivSettings.setVisibility(View.VISIBLE); // NG: öffnet das Zugriffsprotokoll, auch ohne Pro
         holder.tvLabel.setText(app.label);
         holder.tvUid.setText(Integer.toString(app.uid));
         holder.tvPackage.setText(app.packageName);
@@ -596,6 +595,7 @@ public class AdapterApp extends RecyclerView.Adapter<AdapterApp.ViewHolder> impl
 
         holder.cbForceStop.setChecked(app.forceStop);
         holder.cbForceStop.setEnabled(!app.persistent);
+        holder.cbNotify.setChecked(app.notify);
 
         holder.adapter.set(app, selectedHooks, holder.itemView.getContext());
 

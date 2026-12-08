@@ -33,6 +33,7 @@ import android.content.res.Resources;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteStatement;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Build;
@@ -67,6 +68,14 @@ class XProvider {
 
     private static Map<String, XHook> hooks = null;
     private static Map<String, XHook> builtins = null;
+
+    // Zugriffsprotokoll (NG): gleiche Funktion derselben App innerhalb von 10 min wird zu einer Zeile mit Zähler zusammengefasst.
+    // Zugriff nur unter dbLock.writeLock (report, clear*).
+    private static final long EVENT_MERGE_MS = 10 * 60 * 1000L;
+    private static final long EVENT_KEEP_MS = 30L * 24 * 3600 * 1000L;
+    private static final int EVENT_MAX = 20000;
+    private static final Map<String, long[]> lastEvent = new HashMap<>(); // Schlüssel -> {rowid, zuletzt}
+    private static int eventInserts = 0;
 
     final static String cChannelName = "xlua";
 
@@ -132,6 +141,9 @@ class XProvider {
                 case "clearData":
                     result = clearData(context, extras);
                     break;
+                case "clearEvents":
+                    result = clearEvents(context, extras);
+                    break;
             }
         } catch (IllegalArgumentException ex) {
             throw ex;
@@ -184,6 +196,9 @@ class XProvider {
                     break;
                 case "getLog":
                     result = getLog(context, selection);
+                    break;
+                case "getEvents":
+                    result = getEvents(context, selection);
                     break;
             }
         } catch (RemoteException ex) {
@@ -384,17 +399,20 @@ class XProvider {
                 try {
                     cursor = db.query(
                             "setting",
-                            new String[]{"category", "value"},
-                            "user = ? AND name = 'forcestop'",
+                            new String[]{"category", "value", "name"},
+                            "user = ? AND name IN ('forcestop', 'notify')",
                             new String[]{Integer.toString(userid)},
                             null, null, null);
                     while (cursor.moveToNext()) {
                         String pkg = cursor.getString(0);
                         if (apps.containsKey(pkg)) {
                             XApp app = apps.get(pkg);
-                            app.forceStop = Boolean.parseBoolean(cursor.getString(1));
+                            if ("notify".equals(cursor.getString(2)))
+                                app.notify = Boolean.parseBoolean(cursor.getString(1));
+                            else
+                                app.forceStop = Boolean.parseBoolean(cursor.getString(1));
                         } else
-                            Log.i(TAG, "Package " + pkg + " not found (force stop)");
+                            Log.i(TAG, "Package " + pkg + " not found (" + cursor.getString(2) + ")");
                     }
                 } finally {
                     if (cursor != null)
@@ -663,15 +681,18 @@ class XProvider {
         if (uid != Binder.getCallingUid())
             throw new SecurityException();
 
-        StringBuilder sb = new StringBuilder();
-        for (String key : data.keySet()) {
-            sb.append(' ');
-            sb.append(key);
-            sb.append('=');
-            Object value = data.get(key);
-            sb.append(value == null ? "null" : value.toString());
+        // NG: nur im Debug-Build, sonst landen echte Werte (Konten, SSIDs, Kennungen) bei jeder Nutzung im Systemlog
+        if (BuildConfig.DEBUG) {
+            StringBuilder sb = new StringBuilder();
+            for (String key : data.keySet()) {
+                sb.append(' ');
+                sb.append(key);
+                sb.append('=');
+                Object value = data.get(key);
+                sb.append(value == null ? "null" : value.toString());
+            }
+            Log.i(TAG, "Hook " + hookid + " pkg=" + packageName + ":" + uid + " event=" + event + sb.toString());
         }
-        Log.i(TAG, "Hook " + hookid + " pkg=" + packageName + ":" + uid + " event=" + event + sb.toString());
 
         // Get hook
         XHook hook = null;
@@ -686,6 +707,12 @@ class XProvider {
         args.putString("category", packageName);
         args.putString("name", "notify");
         boolean notify = Boolean.parseBoolean(getSetting(context, args).getString("value"));
+
+        // Zugriffsprotokoll (NG), ohne Einstellung an
+        args.putString("category", "global");
+        args.putString("name", "log_events");
+        String logSetting = getSetting(context, args).getString("value");
+        boolean logEvents = (logSetting == null || Boolean.parseBoolean(logSetting));
 
         long used = -1;
         dbLock.writeLock().lock();
@@ -712,6 +739,10 @@ class XProvider {
                         new String[]{packageName, Integer.toString(uid), hookid});
                 if (rows != 1)
                     Log.w(TAG, "Error updating assignment");
+
+                if (logEvents && "use".equals(event) && restricted == 1)
+                    logEvent(packageName, uid, hookid, hook == null ? null : hook.getGroup(), time, restricted,
+                            data.getString("old"), data.getString("new"));
 
                 // Update group
                 if (hook != null && "use".equals(event) && restricted == 1 && notify) {
@@ -856,6 +887,129 @@ class XProvider {
         } finally {
             dbLock.readLock().unlock();
         }
+    }
+
+    // Aufruf in report() mit gehaltenem dbLock.writeLock und offener Transaktion
+    private static void logEvent(String packageName, int uid, String hookid, String group, long time,
+                                 int restricted, String oldValue, String newValue) {
+        String key = packageName + ":" + uid + ":" + hookid + ":" + restricted;
+        long[] last = lastEvent.get(key);
+        if (last != null && time - last[1] >= 0 && time - last[1] < EVENT_MERGE_MS) {
+            SQLiteStatement stmt = db.compileStatement(
+                    "UPDATE event SET last = ?, count = count + 1, old = COALESCE(?, old), new = COALESCE(?, new) WHERE rowid = ?");
+            try {
+                stmt.bindLong(1, time);
+                if (oldValue == null) stmt.bindNull(2); else stmt.bindString(2, oldValue);
+                if (newValue == null) stmt.bindNull(3); else stmt.bindString(3, newValue);
+                stmt.bindLong(4, last[0]);
+                if (stmt.executeUpdateDelete() == 1) {
+                    last[1] = time;
+                    return;
+                }
+            } finally {
+                stmt.close();
+            }
+        }
+
+        ContentValues cv = new ContentValues();
+        cv.put("package", packageName);
+        cv.put("uid", uid);
+        cv.put("hook", hookid);
+        cv.put("grp", group);
+        cv.put("first", time);
+        cv.put("last", time);
+        cv.put("count", 1);
+        cv.put("restricted", restricted);
+        if (oldValue != null)
+            cv.put("old", oldValue);
+        if (newValue != null)
+            cv.put("new", newValue);
+        long rowid = db.insert("event", null, cv);
+        if (rowid < 0) {
+            Log.w(TAG, "Error inserting event");
+            return;
+        }
+        if (lastEvent.size() > 5000)
+            lastEvent.clear();
+        lastEvent.put(key, new long[]{rowid, time});
+
+        if (++eventInserts % 500 == 0) {
+            db.delete("event", "last < ?", new String[]{Long.toString(time - EVENT_KEEP_MS)});
+            db.execSQL("DELETE FROM event WHERE rowid IN (SELECT rowid FROM event ORDER BY last DESC LIMIT -1 OFFSET " + EVENT_MAX + ")");
+            lastEvent.clear();
+        }
+    }
+
+    // selection: null = alle Apps des Nutzers, sonst {Paketname, uid}
+    private static Cursor getEvents(Context context, String[] selection) throws Throwable {
+        enforcePermission(context);
+
+        int userid = Util.getUserId(Binder.getCallingUid());
+        int start = Util.getUserUid(userid, 0);
+        int end = Util.getUserUid(userid, Process.LAST_APPLICATION_UID);
+
+        String where = "uid >= ? AND uid <= ?";
+        List<String> args = new ArrayList<>();
+        args.add(Integer.toString(start));
+        args.add(Integer.toString(end));
+        if (selection != null) {
+            if (selection.length != 2)
+                throw new IllegalArgumentException("selection invalid");
+            where += " AND package = ? AND uid = ?";
+            args.add(selection[0]);
+            args.add(selection[1]);
+        }
+
+        dbLock.readLock().lock();
+        try {
+            db.beginTransaction();
+            try {
+                Cursor cursor = db.query("event",
+                        new String[]{"package", "uid", "hook", "grp", "first", "last", "count", "restricted", "old", "new"},
+                        where, args.toArray(new String[0]),
+                        null, null, "last DESC", "2000");
+                db.setTransactionSuccessful();
+                return cursor;
+            } finally {
+                db.endTransaction();
+            }
+        } finally {
+            dbLock.readLock().unlock();
+        }
+    }
+
+    // packageName fehlt = ganzes Protokoll des Nutzers
+    private static Bundle clearEvents(Context context, Bundle extras) throws Throwable {
+        enforcePermission(context);
+
+        String packageName = extras.getString("packageName");
+        int uid = extras.getInt("uid");
+        int userid = Util.getUserId(Binder.getCallingUid());
+        int start = Util.getUserUid(userid, 0);
+        int end = Util.getUserUid(userid, Process.LAST_APPLICATION_UID);
+
+        long rows;
+        dbLock.writeLock().lock();
+        try {
+            db.beginTransaction();
+            try {
+                if (packageName == null)
+                    rows = db.delete("event", "uid >= ? AND uid <= ?",
+                            new String[]{Integer.toString(start), Integer.toString(end)});
+                else
+                    rows = db.delete("event", "package = ? AND uid = ?",
+                            new String[]{packageName, Integer.toString(uid)});
+                lastEvent.clear();
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+        } finally {
+            dbLock.writeLock().unlock();
+        }
+
+        Log.i(TAG, "Cleared events pkg=" + packageName + " rows=" + rows);
+        return new Bundle();
     }
 
     private static List<String> getCollection(Context context, int userid) throws Throwable {
@@ -1024,6 +1178,9 @@ class XProvider {
                         "assignment",
                         "package = ? AND uid = ?",
                         new String[]{packageName, Integer.toString(uid)});
+                db.delete("event", "package = ? AND uid = ?",
+                        new String[]{packageName, Integer.toString(uid)});
+                lastEvent.clear();
                 if (full)
                     settings = db.delete(
                             "setting",
@@ -1057,9 +1214,11 @@ class XProvider {
         try {
             db.beginTransaction();
             try {
+                lastEvent.clear();
                 if (userid == 0) {
                     db.delete("assignment", null, null);
                     db.delete("setting", null, null);
+                    db.delete("event", null, null);
                 } else {
                     int start = Util.getUserUid(userid, 0);
                     int end = Util.getUserUid(userid, Process.LAST_APPLICATION_UID);
@@ -1071,6 +1230,10 @@ class XProvider {
                             "setting",
                             "user = ?",
                             new String[]{Integer.toString(userid)});
+                    db.delete(
+                            "event",
+                            "uid >= ? AND uid <= ?",
+                            new String[]{Integer.toString(start), Integer.toString(end)});
                 }
 
                 db.setTransactionSuccessful();
@@ -1303,6 +1466,23 @@ class XProvider {
                     _db.execSQL("CREATE UNIQUE INDEX idx_group ON `group`(package, uid, name)");
 
                     _db.setVersion(5);
+                    _db.setTransactionSuccessful();
+                } finally {
+                    _db.endTransaction();
+                }
+            }
+
+            if (_db.needUpgrade(6)) {
+                Log.i(TAG, "Database upgrade version 6");
+                _db.beginTransaction();
+                try {
+                    // Zugriffsprotokoll (NG): eine Zeile je Funktion und App, gleiche Zugriffe innerhalb von 10 min gezählt
+                    _db.execSQL("CREATE TABLE event (package TEXT NOT NULL, uid INTEGER NOT NULL, hook TEXT NOT NULL, grp TEXT," +
+                            " first INTEGER NOT NULL, last INTEGER NOT NULL, count INTEGER NOT NULL, restricted INTEGER, old TEXT, new TEXT)");
+                    _db.execSQL("CREATE INDEX idx_event_last ON event(last)");
+                    _db.execSQL("CREATE INDEX idx_event_app ON event(package, uid, last)");
+
+                    _db.setVersion(6);
                     _db.setTransactionSuccessful();
                 } finally {
                     _db.endTransaction();

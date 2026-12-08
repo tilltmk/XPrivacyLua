@@ -164,6 +164,26 @@ public class ActivityMain extends ActivityBase {
                 }
             }));
 
+        // NG: Zugriffsprotokoll aller Apps und Schalter dafür (ohne Einstellung an)
+        String logSetting = XProvider.getSetting(this, "global", "log_events");
+        boolean logEvents = (logSetting == null || Boolean.parseBoolean(logSetting));
+
+        drawerArray.add(new DrawerItem(this, R.string.menu_events_all, new DrawerItem.IListener() {
+            @Override
+            public void onClick(DrawerItem item) {
+                startActivity(ActivityEvents.intent(ActivityMain.this, null, -1, null));
+            }
+        }));
+
+        if (!Util.isVirtualXposed())
+            drawerArray.add(new DrawerItem(this, R.string.menu_log_events, logEvents, new DrawerItem.IListener() {
+                @Override
+                public void onClick(DrawerItem item) {
+                    XProvider.putSettingBoolean(ActivityMain.this, "global", "log_events", item.isChecked());
+                    drawerArray.notifyDataSetChanged();
+                }
+            }));
+
         drawerArray.add(new DrawerItem(this, R.string.menu_companion, new DrawerItem.IListener() {
             @Override
             public void onClick(DrawerItem item) {

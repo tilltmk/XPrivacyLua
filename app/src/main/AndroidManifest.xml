@@ -42,6 +42,17 @@
         </activity>
 
         <activity
+            android:name=".ActivityEvents"
+            android:configChanges="orientation|screenSize"
+            android:label="@string/menu_events"
+            android:parentActivityName=".ActivityMain"
+            android:resizeableActivity="true">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value=".ActivityMain" />
+        </activity>
+
+        <activity
             android:name=".ActivityHelp"
             android:configChanges="orientation|screenSize"
             android:label="@string/menu_help"

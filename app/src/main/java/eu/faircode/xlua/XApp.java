@@ -39,6 +39,7 @@ class XApp implements Parcelable {
     boolean persistent;
     boolean system;
     boolean forceStop = true;
+    boolean notify = false;
     List<XAssignment> assignments;
 
     XApp() {
@@ -71,6 +72,7 @@ class XApp implements Parcelable {
         jroot.put("persistent", this.persistent);
         jroot.put("system", this.system);
         jroot.put("forcestop", this.forceStop);
+        jroot.put("notify", this.notify);
 
         JSONArray jassignments = new JSONArray();
         for (XAssignment assignment : this.assignments)
@@ -95,6 +97,7 @@ class XApp implements Parcelable {
         app.persistent = jroot.getBoolean("persistent");
         app.system = jroot.getBoolean("system");
         app.forceStop = jroot.getBoolean("forcestop");
+        app.notify = jroot.optBoolean("notify", false);
 
         app.assignments = new ArrayList<>();
         JSONArray jassignment = jroot.getJSONArray("assignments");
@@ -148,6 +151,7 @@ class XApp implements Parcelable {
         dest.writeByte(this.system ? (byte) 1 : (byte) 0);
         dest.writeByte(this.forceStop ? (byte) 1 : (byte) 0);
         dest.writeTypedList(this.assignments);
+        dest.writeByte(this.notify ? (byte) 1 : (byte) 0); // am Ende: ältere Gegenseite liest es nicht und stört nicht
     }
 
     protected XApp(Parcel in) {
@@ -160,6 +164,8 @@ class XApp implements Parcelable {
         this.system = (in.readByte() != 0);
         this.forceStop = (in.readByte() != 0);
         this.assignments = in.createTypedArrayList(XAssignment.CREATOR);
+        // Provider im Systemprozess bleibt bis zum Neustart alt und schreibt das Feld noch nicht
+        this.notify = (in.dataAvail() > 0 && in.readByte() != 0);
     }
 
     public static final Parcelable.Creator<XApp> CREATOR = new Parcelable.Creator<XApp>() {

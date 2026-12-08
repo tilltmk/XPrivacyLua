@@ -157,6 +157,17 @@
         app:layout_constraintStart_toEndOf="@id/ivIcon"
         app:layout_constraintTop_toBottomOf="@id/tvAndroid" />
 
+    <androidx.appcompat.widget.AppCompatCheckBox
+        android:id="@+id/cbNotify"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:text="@string/title_notify_app"
+        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+        android:textColor="?attr/colorOnSurface"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/ivIcon"
+        app:layout_constraintTop_toBottomOf="@id/cbForceStop" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvGroup"
         android:layout_width="0dp"
@@ -165,13 +176,13 @@
         android:nestedScrollingEnabled="false"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/cbForceStop" />
+        app:layout_constraintTop_toBottomOf="@id/cbNotify" />
 
     <androidx.constraintlayout.widget.Group
         android:id="@+id/grpExpanded"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        app:constraint_referenced_ids="cbForceStop,rvGroup" />
+        app:constraint_referenced_ids="cbForceStop,cbNotify,rvGroup" />
 </androidx.constraintlayout.widget.ConstraintLayout>
 
 </com.google.android.material.card.MaterialCardView>

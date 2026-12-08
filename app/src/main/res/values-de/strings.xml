@@ -58,4 +58,19 @@
     <string name="group_use_analytics">Analytics verwenden</string>
     <string name="group_use_camera">Kamera verwenden</string>
     <string name="group_use_tracking">Tracking verwenden</string>
+    <!-- NG: Zugriffsprotokoll -->
+    <string name="menu_events">Zugriffsprotokoll</string>
+    <string name="menu_events_all">Zugriffsprotokoll (alle Apps)</string>
+    <string name="menu_log_events">Zugriffe protokollieren</string>
+    <string name="menu_events_refresh">Aktualisieren</string>
+    <string name="menu_events_clear">Protokoll leeren</string>
+    <string name="title_events_all">Alle Apps</string>
+    <string name="title_events_count">%1$d Einträge</string>
+    <string name="title_events_empty">Noch keine Zugriffe protokolliert.</string>
+    <string name="title_events_reboot">Das Zugriffsprotokoll ist nach dem nächsten Neustart des Geräts aktiv.</string>
+    <string name="title_event_times">%1$d×</string>
+    <string name="title_event_since">seit %1$s</string>
+    <string name="title_event_value">Wert: %1$s</string>
+    <string name="title_event_value_replaced">Echt: %1$s → ausgegeben: %2$s</string>
+    <string name="title_notify_app">Bei eingeschränktem Zugriff benachrichtigen</string>
 </resources>

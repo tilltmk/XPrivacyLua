@@ -89,4 +89,19 @@
     </string-array>
 
     <string name="pro_fingerprint" translatable="false">1062ae961d78854f6c9cd872c4388232849c799</string>
+    <!-- NG: Zugriffsprotokoll -->
+    <string name="menu_events">Access log</string>
+    <string name="menu_events_all">Access log (all apps)</string>
+    <string name="menu_log_events">Log accesses</string>
+    <string name="menu_events_refresh">Refresh</string>
+    <string name="menu_events_clear">Clear log</string>
+    <string name="title_events_all">All apps</string>
+    <string name="title_events_count">%1$d entries</string>
+    <string name="title_events_empty">No accesses logged yet.</string>
+    <string name="title_events_reboot">The access log becomes active after the next reboot of the device.</string>
+    <string name="title_event_times">%1$d×</string>
+    <string name="title_event_since">since %1$s</string>
+    <string name="title_event_value">Value: %1$s</string>
+    <string name="title_event_value_replaced">Real: %1$s → given: %2$s</string>
+    <string name="title_notify_app">Notify on restricted access</string>
 </resources>

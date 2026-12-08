@@ -21,7 +21,7 @@ android {
         targetSdkVersion 34
         // Anzahl der Commits: steigt mit jedem Stand, die OTA-Aktualisierung der Geräte installiert nur höhere versionCodes
         versionCode 'git rev-list --count HEAD'.execute([], rootDir).text.trim().toInteger()
-        versionName "1.38"
+        versionName "1.39"
         archivesBaseName = "XPrivacyLua-NG-v$versionName-$versionCode"
     }
     signingConfigs {
